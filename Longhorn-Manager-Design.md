@@ -9,17 +9,19 @@ The manager exposes the Longhorn API that can be called by the UI, or various fo
 The manager is a stateless service by itself. All the states are stored in the Kubernetes as CRDs (`CustomResourceDefinition`). The core of the manager is multiple Kubernetes controllers, using to monitoring and acting based on the behavior of Longhorn Engine state, as well as various Kubernetes resources including the CRDs.
 
 # Controllers
-There are three major controllers maintaining the lifecycle of a Longhorn volume in the manager. They also correspond to the three CRDs manager created: volume, engine, and replica.
+There are three major controllers maintaining the lifecycle of a Longhorn volume in the manager. They also correspond to the three CRDs the manager created: volume, engine, and replica.
 
 ## Replica Controller
 
-The Replica Controller is responsible for bringing the replica pods to the desired state (running or stopped). Each replica resource corresponds to the pod with the same name.
+The Replica Controller is responsible for bringing the replica pods to the desired state (`running` or `stopped`). Each replica resource corresponds to the pod with the same name.
+
+If replica stopped during the normal running, the controller won't restart it. Instead, it will be put into Error state until the desired state changed to `stopped`.
 
 ### The Stateful Property of replica
 
 Since replica is the place to store the actual data, it's stateful. The replica pod must be placed on the same node using the same path for the data. 
 
-For the first time of starting a replica, the NodeID field of the replica is empty. In this case, we will schedule the replica according to the rules (e.g. try to avoid to have multiple replicas on the same node). After replica had been running for the first time, the NodeID would be written by the Replica Controller and it cannot be changed later - since it's corresponded to the data on the node now.
+For the first time of starting a replica, the `NodeID` field of the replica is empty. In this case, we will schedule the replica according to the scheduling policy (e.g. try to avoid to have multiple replicas on the same node). After replica had been running for the first time, the `NodeID` would be written by the Replica Controller and it cannot be changed later - since it's corresponded to the data on the node now.
 
 Since it's stateful, when a replica is being deleted, a cleanup job will be created to clean up the leftover on the node before the deletion is completed.
 
@@ -44,18 +46,19 @@ The Volume Operational API calls can be issued to any manager in the Longhorn cl
 ## Create
 1. Volume controller will create a new Engine resource and multiple Replica resources according to the requirement. All of which will be in stopped state (means the corresponding pod won't be created).
 2. The volume will be in `detached` state.
-	a. Volume cannot be used in the `detached` state. A volume must `attach` to a host before it can be used.
+    1. Volume cannot be used in the `detached` state. A volume must `attach` to a host before it can be used.
 
 ## Attach
-1. Volume controller will find the known healthy replicas, set the Replica resources' desire state to `running`. Replica controllers will pick it up and start the replicas.
-2. Volume controller will wait for all the Replica resources to be `running`.
-3. Volume controller will now set the Engine resource's node to the node to be attached, desire state to `running`. Engine controller will pick it up and start the engine pod on that node.
-4. Volume controller will wait for the Engine resource's to be `running`.
-	a. The Engine controller's monitoring thread will be running and update the Engine resource to reflect the latest status of the replicas.
+1. Volume controller will find the known healthy replicas, set their desire state to `running`. Replica controllers will pick them up and start the replicas.
+2. Volume controller will wait for all the Replicas to be `running`.
+3. Volume controller will now set the Engine's `NodeID` to the node to be attached, and desire state to `running`. Engine controller will pick it up and start the engine pod on that node.
+4. Volume controller will wait for the Engine to be `running`.
+    1. The Engine controller's monitoring thread will be running and update the Engine resource to reflect the latest status of the replicas.
 5. The volume is now `attached`.
 
 ## Detach
 1. Volume controller will set the engine's desire state to `stopped`.
+    1. Any manager can detach a volume. It's not necessary the manager on the same node that the volume attached to, in case the node or that manager goes down.
 2. Wait for the engine resource to be `stopped`.
 3. Set all the replicas' desire state to `stopped`.
 4. Wait for all the replicas to be `stopped`.
