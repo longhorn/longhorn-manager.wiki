@@ -31,7 +31,7 @@ The Engine Controller is responsible for 1) bringing the Longhorn engine (previo
 
 The engine pod is stateless.
 
-Whenever an engine pod starts running, a monitoring thread will be started on the same host by the controller. It will keep updating the engine resource status (including, for example, the status of its replicas) by querying the Longhorn engine (link to Longhorn engine commands). The engine resource spec consists of a list of replicas that should be in the volume. The engine controller, therefore, constantly attempts to reconcile In the engine status with engine resource spec. It initiates replica rebuild operations when necessary.
+Whenever an engine pod starts running, a monitoring thread will be started on the same host by the controller. It will keep updating the engine resource status (including, for example, the status of its replicas) by querying the Longhorn engine. The engine resource spec consists of a list of replicas that should be in the volume. The engine controller, therefore, constantly attempts to reconcile In the engine status with engine resource spec. It initiates replica rebuild operations when necessary.
 
 ## Volume Controller
 
