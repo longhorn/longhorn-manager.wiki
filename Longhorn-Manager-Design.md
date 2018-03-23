@@ -74,15 +74,15 @@ The main work of the volume controller besides the normal volume operations is m
 
 While the engine is `running`:
   1. Clean up the replicas:
-    .1. which has been bad for a certain period of time (exceeds `StaleReplicaTimeout`)
-    .2. Which has been bad and haven't been healthy once. (This happens when a rebuilding process was interrupted.)
+    ⋅⋅1. which has been bad for a certain period of time (exceeds `StaleReplicaTimeout`)
+    ⋅⋅2. Which has been bad and haven't been healthy once. (This happens when a rebuilding process was interrupted.)
   2. Get the latest status report from the engine resource, then
-    .1. Remove all the replicas in ERR state in the engine's replica list.
-    .2. Count how many healthy (RW) replicas connected to the engine.
+    ⋅⋅1. Remove all the replicas in ERR state in the engine's replica list.
+    ⋅⋅2. Count how many healthy (RW) replicas connected to the engine.
   3. Check the number of healthy replicas connected to the engine
-    .1. If it's 0, then the volume is in the `Faulted` state. There is no way we can rescue it automatically. So volume will be detached.
-    .2. If the number is smaller than the required, the volume is in the `Degraded` state. Check if there are enough potentially healthy replicas (including new empty replicas and replicas during rebuilding). If not, create new empty replicas. The engine controller will then start the rebuild process.
-    .3. If the number is equal to the required number, then the volume is in the `Healthy` state.
+    ⋅⋅1. If it's 0, then the volume is in the `Faulted` state. There is no way we can rescue it automatically. So volume will be detached.
+    ⋅⋅2. If the number is smaller than the required, the volume is in the `Degraded` state. Check if there are enough potentially healthy replicas (including new empty replicas and replicas during rebuilding). If not, create new empty replicas. The engine controller will then start the rebuild process.
+    ⋅⋅3. If the number is equal to the required number, then the volume is in the `Healthy` state.
   4. Start all the stopped potentially healthy replicas.
   5. Update engine's replica list to reflect current running potentially healthy replicas.
 	
