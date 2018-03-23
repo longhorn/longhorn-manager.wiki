@@ -31,9 +31,7 @@ The Engine Controller is responsible for 1) bringing the Longhorn engine (previo
 
 The engine pod is stateless.
 
-Whenever an engine pod starts running, a monitoring thread will be started on the same host by the controller. It will keep updating the engine resource status (including, for example, status of its replicas) by querying the Longhorn engine (link to Longhorn engine commands). The engine resource spec consists of a list of replicas that should be in the volume. The engine controller, therefore, constantly attempts to reconcile In the engine status with engine resource spec. It initiates replica rebuild operations when necessary.
-
-The list of replicas is maintained by the Volume Controller. (This does not make sense. Can we delete this?)
+Whenever an engine pod starts running, a monitoring thread will be started on the same host by the controller. It will keep updating the engine resource status (including, for example, the status of its replicas) by querying the Longhorn engine (link to Longhorn engine commands). The engine resource spec consists of a list of replicas that should be in the volume. The engine controller, therefore, constantly attempts to reconcile In the engine status with engine resource spec. It initiates replica rebuild operations when necessary.
 
 ## Volume Controller
 
@@ -60,7 +58,7 @@ The Volume Operations API calls can be issued to any Longhorn manager instance i
 1. Volume controller sets Longhorn engine's desired state to `stopped`.
     1. Any manager can detach a volume. It's not necessary to forward the detach call to the manager instance on the same node that the volume attached to. Therefore even if the node a volume is attached goes down, another node can still detach the volume by force.
 2. Volume controller waits for the engine resource to be `stopped`.
-3. Volume controller sets all the replicas's desire state to `stopped`.
+3. Volume controller sets all the replicas' desire state to `stopped`.
 4. Volume controller waits for all the replicas to be `stopped`.
 5. The volume is now `detached`.
 
@@ -81,7 +79,7 @@ While the engine is `running`:
       2. Count how many healthy (RW) replicas connected to the engine.
 3. Check the number of healthy replicas connected to the engine
       1. If it's 0, then the volume is in the `Faulted` state. There is no way we can rescue it automatically. So volume will be detached.
-      2. If the number is smaller than the required, the volume is in the `Degraded` state. Check if there are enough potentially healthy replicas (including new empty replicas and replicas during rebuilding). If not, create new empty replicas. The engine controller will then start the rebuild process.
+      2. If the number is smaller than the required, the volume is in the `Degraded` state. Check if there are enough potentially healthy replicas (including new empty replicas and replicas during rebuilding). If not, create new empty replicas. The engine controller will then start the rebuilding process.
       3. If the number is equal to the required number, then the volume is in the `Healthy` state.
 4. Start all the stopped potentially healthy replicas.
 5. Update engine's replica list to reflect current running potentially healthy replicas.
