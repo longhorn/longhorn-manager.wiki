@@ -1,87 +1,88 @@
 # Overview
 
-The Longhorn Manager relays on Kubernetes to orchestrate Longhorn Engine instances to create a Longhorn volume. It is designed to scale to hundreds of thousands of hosts and millions of volumes.
+Longhorn Manager replies on Kubernetes to orchestrate Longhorn volumes. It is designed to scale to hundreds of thousands of hosts and millions of volumes.
 
-The manager can scale because it is a global service(`DaemonSet`) that runs on every host in the cluster. Each instance of the Longhorn Manager runs an independent monitoring loop for all the volumes that attach to the same host.
+The manager can scale because it is a `DaemonSet` that runs on every host in the cluster. Each instance of the Longhorn Manager runs an independent monitoring loop for all the volumes that are attached to the same host.
 
 The manager exposes the Longhorn API that can be called by the UI, or various formats of storage plugins, e.g. Kubernetes Flexvolume plugin. 
 
-The manager is a stateless service by itself. All the states are stored in the Kubernetes as CRDs (`CustomResourceDefinition`). The core of the manager is multiple Kubernetes controllers, using to monitoring and acting based on the behavior of Longhorn Engine state, as well as various Kubernetes resources including the CRDs.
+The manager is a stateless service by itself. All the states are stored in the Kubernetes as CRDs (`CustomResourceDefinition`). Longhorn Manager consists of multiple Kubernetes controllers. These Kubernetes controllers contain the logic required to manage elements of the Longhorn engine, including Longhorn replicas.
 
 # Controllers
-There are three major controllers maintaining the lifecycle of a Longhorn volume in the manager. They also correspond to the three CRDs the manager created: volume, engine, and replica.
+There are three major controllers maintaining the lifecycle of a Longhorn volume. They correspond to the three CRDs created by Longhorn manager: volume, engine, and replica.
 
 ## Replica Controller
 
-The Replica Controller is responsible for bringing the replica pods to the desired state (`running` or `stopped`). Each replica resource corresponds to the pod with the same name.
+The Replica Controller is responsible for bringing the replica pods to the desired state. Replica pods have two possible desired states: `running` or `stopped`. Each replica resource corresponds to the pod with the same name.
 
-If replica stopped during the normal running, the controller won't restart it. Instead, it will be put into Error state until the desired state changed to `stopped`.
+If replica stops by itself, the controller won't restart it. Instead, it will be put into `error` state until the desired state changed to `stopped`.
 
 ### The Stateful Property of replica
 
-Since replica is the place to store the actual data, it's stateful. The replica pod must be placed on the same node using the same path for the data. 
+Since replica stores the actual data, it is stateful. The replica pod must be placed on the same node using the same path for the data. 
 
-For the first time of starting a replica, the `NodeID` field of the replica is empty. In this case, we will schedule the replica according to the scheduling policy (e.g. try to avoid to have multiple replicas on the same node). After replica had been running for the first time, the `NodeID` would be written by the Replica Controller and it cannot be changed later - since it's corresponded to the data on the node now.
+When a replica starts the first time, the `NodeID` field of the replica is empty. When the `NodeID` field is empty, we can schedule the replica according to capacity needs or anti-affinity policies. After replica had been running for the first time, the `NodeID` would be written by the Replica Controller and it cannot be changed any longer.
 
-Since it's stateful, when a replica is being deleted, a cleanup job will be created to clean up the leftover on the node before the deletion is completed.
+Since replica is stateful, a cleanup job will be created to clean up the leftover on the node when the replica is deleted.
 
 ## Engine Controller
 
-The Engine Controller is responsible for bringing the engine (previously called Longhorn controller) pods to the desired state (running or stopped), and monitoring the state reported by the engine for the Longhorn volume, as well as adjusting the replicas participated in the Longhorn Volume according to the spec.
+The Engine Controller is responsible for 1) bringing the Longhorn engine (previously called Longhorn controller) pods to the desired state (running or stopped), 2) monitoring the state reported by the engine for the Longhorn volume, and 3) operating on the replicas participated in the Longhorn Volume according to the spec.
 
-The engine is stateless by itself.
+The engine pod is stateless.
 
-Whenever an engine started running, a monitoring thread will be started on the same host by the controller. It will keep updating the state of replicas according to the engine's status report. In the engine resource spec, the controller will receive a list of replicas that SHOULD BE in the volume. The controller will constantly try to reconcile the two states to make sure it's consistent, e.g. it will remove the replicas SHOULDN'T BE in the volume, and add the replicas SHOULD BE in the volume (a.k.a. rebuilding).
+Whenever an engine pod starts running, a monitoring thread will be started on the same host by the controller. It will keep updating the engine resource status (including, for example, status of its replicas) by querying the Longhorn engine (link to Longhorn engine commands). The engine resource spec consists of a list of replicas that should be in the volume. The engine controller, therefore, constantly attempts to reconcile In the engine status with engine resource spec. It initiates replica rebuild operations when necessary.
 
-The list of replicas is maintained by the Volume Controller.
+The list of replicas is maintained by the Volume Controller. (This does not make sense. Can we delete this?)
 
 ## Volume Controller
 
-The Volume Controller is working with the Engine and Replica controller to maintain a Longhorn volume's life cycle and keep it healthy whenever it's possible. See more detail in the Volume Operations.
+Volume Controller works with engine and replica controllers to manage a Longhorn volume's life cycle and maintain its health.
 
 # Volume Operations
 
-The Volume Operational API calls can be issued to any manager in the Longhorn cluster. It will be automatically forwarded to the right manager if necessary.
+The Volume Operations API calls can be issued to any Longhorn manager instance in the Longhorn cluster. For certain operations, the API call will be forwarded to the Longhorn manager instance on the same host the volume is attached.
 
 ## Create
-1. Volume controller will create a new Engine resource and multiple Replica resources according to the requirement. All of which will be in stopped state (means the corresponding pod won't be created).
+1. Volume controller creates a new Longhorn engine resource and replica resources. All resources will be in stopped state.
 2. The volume will be in `detached` state.
-    1. Volume cannot be used in the `detached` state. A volume must `attach` to a host before it can be used.
+    1. Volume cannot be used in the `detached` state. A volume must `attach` to a node before it can be used.
 
 ## Attach
-1. Volume controller will find the known healthy replicas, set their desire state to `running`. Replica controllers will pick them up and start the replicas.
+1. Volume controller finds the known healthy replicas and sets their desire state to `running`. Replica controllers will notice the spec change and start the replicas.
 2. Volume controller will wait for all the Replicas to be `running`.
-3. Volume controller will now set the Engine's `NodeID` to the node to be attached, and desire state to `running`. Engine controller will pick it up and start the engine pod on that node.
+3. Volume controller will now set Longhorn engine's `NodeID` to the node to be attached, and desire state to `running`. Engine controller will pick it up and start the engine pod on that node.
 4. Volume controller will wait for the Engine to be `running`.
-    1. The Engine controller's monitoring thread will be running and update the Engine resource to reflect the latest status of the replicas.
+    1. The Engine controller's monitoring thread will be running and update the Longhorn engine resource to reflect the latest status of the replicas.
 5. The volume is now `attached`.
 
 ## Detach
-1. Volume controller will set the engine's desire state to `stopped`.
-    1. Any manager can detach a volume. It's not necessary the manager on the same node that the volume attached to, in case the node or that manager goes down.
-2. Wait for the engine resource to be `stopped`.
-3. Set all the replicas' desire state to `stopped`.
-4. Wait for all the replicas to be `stopped`.
+1. Volume controller sets Longhorn engine's desired state to `stopped`.
+    1. Any manager can detach a volume. It's not necessary to forward the detach call to the manager instance on the same node that the volume attached to. Therefore even if the node a volume is attached goes down, another node can still detach the volume by force.
+2. Volume controller waits for the engine resource to be `stopped`.
+3. Volume controller sets all the replicas's desire state to `stopped`.
+4. Volume controller waits for all the replicas to be `stopped`.
 5. The volume is now `detached`.
 
 ## Delete
 
-The volume controller will delete the engine and replicas resources. Engine and replica controller will perform proper cleanup for themselves.
+Volume controller deletes Longhorn engine and replicas resources. Engine and replica controllers will perform proper cleanup for themselves.
 
 # Maintaining the health of the volume
 
-The main work of the volume controller besides the normal volume operations is maintaining the health of the volume. That means at any given time, it will try to keep the number of healthy replicas connecting to the Longhorn engine to be the required number (normally 3 or more). Here is how it does it when the engine is `running`:
-1. Clean up some of the replicas e.g.:
-    1. which has been bad for a certain period of time (`StaleReplicaTimeout` in minutes)
-    2. Which has been bad and haven't been healthy once.
-        1. This happens when a rebuilding process was interrupted.
-2. Get the latest status report from the engine resource, then
+The main work of the volume controller besides the normal volume operations is maintaining the health of the volumes. That means at any given time, it will try to keep the number of healthy replicas connecting to the Longhorn engine to be the required number (normally 2 or more). 
+
+While the engine is `running`:
+  1. Clean up the replicas:
+    1. which has been bad for a certain period of time (exceeds `StaleReplicaTimeout`)
+    2. Which has been bad and haven't been healthy once. (This happens when a rebuilding process was interrupted.)
+  2. Get the latest status report from the engine resource, then
     1. Remove all the replicas in ERR state in the engine's replica list.
     2. Count how many healthy (RW) replicas connected to the engine.
-3. Depends on how many healthy replicas connected to the engine
+  3. Check the number of healthy replicas connected to the engine
     1. If it's 0, then the volume is in the `Faulted` state. There is no way we can rescue it automatically. So volume will be detached.
-    2. If the number is smaller than the required, the volume is in the `Degraded` state. Check if there are enough potentially healthy replicas (including new empty replicas and replicas during rebuilding). If not, create new empty replicas.
+    2. If the number is smaller than the required, the volume is in the `Degraded` state. Check if there are enough potentially healthy replicas (including new empty replicas and replicas during rebuilding). If not, create new empty replicas. The engine controller will then start the rebuild process.
     3. If the number is equal to the required number, then the volume is in the `Healthy` state.
-4. Start all the stopped potentially healthy replicas.
-5. Update engine's replica list to reflect current running potentially healthy replicas.
+  4. Start all the stopped potentially healthy replicas.
+  5. Update engine's replica list to reflect current running potentially healthy replicas.
 	
