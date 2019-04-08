@@ -1,122 +1,91 @@
 This page describe the feature https://github.com/rancher/longhorn/issues/461
 
 # Workload identification for volume
-Now users can identify workload for the existing volume by checking field `KubernetesStatus` of volume status.
+Now users can identify current workload or workload history for the existing volume by checking field `kubernetesStatus` in the response of api `/v1/volumes/{name}` (method `GET`).
 e.g.:
 
 ```
-$ kubectl -n longhorn-system get volume test1 -o yaml
-apiVersion: longhorn.rancher.io/v1alpha1
-kind: Volume
-metadata:
-  creationTimestamp: "2019-04-08T19:01:51Z"
-  finalizers:
-  - longhorn.rancher.io
-  generation: 12
-  labels:
-    longhornvolume: test1
-  name: test1
-  namespace: longhorn-system
-  resourceVersion: "1544377"
-  selfLink: /apis/longhorn.rancher.io/v1alpha1/namespaces/longhorn-system/volumes/test1
-  uid: c4aa3b60-5a30-11e9-be09-3200a374454e
-spec:
-  baseImage: ""
-  engineImage: rancher/longhorn-engine:v0.4.1
-  fromBackup: ""
-  frontend: blockdev
-  migrationNodeID: ""
-  nodeID: ""
-  numberOfReplicas: 3
-  ownerID: test-rancher-cluster-0-node3
-  pendingNodeID: ""
-  recurringJobs: null
-  size: "3221225472"
-  staleReplicaTimeout: 20
-status:
-  conditions:
-    scheduled:
-      lastProbeTime: ""
-      lastTransitionTime: "2019-04-08T19:01:52Z"
-      message: ""
-      reason: ""
-      status: "True"
-      type: scheduled
-  currentImage: rancher/longhorn-engine:v0.4.1
-  kubernetesStatus:
-    LastPVCRefAt: ""
-    LastPodRefAt: ""
-    Namespace: longhorn-system
-    PVCName: pvc-test1
-    PVName: test1
-    PVStatus: Bound
-    PodName: ""
-    PodStatus: ""
-    WorkloadName: ""
-    WorkloadType: ""
-  robustness: unknown
-  state: detached
-```
-
-## Definition of field `KubernetesStatus`
-
-```
-type KubernetesStatus struct {
-    PVName   string
-    PVStatus string
-
-    Namespace    string
-    PVCName      string
-    LastPVCRefAt string
-
-    PodName      string
-    PodStatus    string
-    WorkloadName string
-    WorkloadType string
-    LastPodRefAt string
+{
+  "created": "2019-04-08 19:01:51 +0000 UTC",
+  "currentImage": "rancher/longhorn-engine:v0.4.1",
+  "engineImage": "rancher/longhorn-engine:v0.4.1",
+  "fromBackup": "",
+  "frontend": "blockdev",
+  "id": "test1",
+  "kubernetesStatus": {
+    "lastPVCRefAt": "",
+    "lastPodRefAt": "",
+    "namespace": "longhorn-system",
+    "pvcName": "pvc-test1",
+    "pvName": "test1",
+    "pvStatus": "Bound",
+    "podName": "",
+    "podStatus": "",
+    "workloadName": "",
+    "workloadType": "",
+  },
+  "links": {
+    "self": "…/v1/volumes/test1",
+  },
 }
 ```
 
 
+## History information
+The history helps users identify the last workload using the volume. Then users can recover or retrieve the history data for the workload.
+
+`LastPodRefAt` and `LastPVCRefAt` indicate whether the fields is recording history information.
+
+
+## Definition of field `KubernetesStatus`
+
+```
+    type KubernetesStatus struct {
+	PVName   string `json:"pvName"`
+	PVStatus string `json:"pvStatus"`
+
+	Namespace    string `json:"namespace"`
+	PVCName      string `json:"pvcName"`
+	LastPVCRefAt string `json:"lastPVCRefAt"`
+
+	PodName      string `json:"podName"`
+	PodStatus    string `json:"podStatus"`
+	WorkloadName string `json:"workloadName"`
+	WorkloadType string `json:"workloadType"`
+	LastPodRefAt string `json:"lastPodRefAt"`
+    }
+```
+
+
 ### `PVName`, `PVStatus` 
-Information of associated PV. These fields record live data only.
+Information of associated PV.
 
-If these 2 fields are set, controller will reload/refresh associated PVC, Pod, and Workload status. If the corresponding field does not exist, the history data will be remained. Otherwise the controller will clear the history data.  
-(If the bounded PVC exists, `LastPVCRefAt` will be cleared. `PVCName` and `PVCStatus` will be set. If the Pod exists, `LastPodRefAt` will be cleared. `PodName`, `PodStatus`, `WorkloadName`, and `WorkloadType` will be set).
+If these 2 fields are set, the history information will be cleanup. Then the associated PVC, Pod, and Workload will be reloaded and set if possible.
 
-If these 2 fields become empty, it means there is no associated PV for the volume. Then the fields for associated PVC, Pod, and Workload become history data (`LastPVCRefAt` and `LastPodRefAt` may be set).
-
-
-### `PVCName`, `PVCStatus`
-Information of associated PVC. These fields record live data or history data.
-
-### `LastPVCRefAt` 
-It is a Timestamp. And this field indicates whether `PVCName` and `PVCStatus` are live data or history data.
- 
-It will be set when **the `PVStatus` is transferred from `Bound` to other phase** or **PV is deleted**. And the corresponding PVC info becomes history data.
-
-If it is empty, it means `PVCName` and `PVCStatus` are live data. 
+If these 2 fields become empty, it means there is no associated PV. Then the fields for PVC, Pod, and Workload become history data (`LastPVCRefAt` and `LastPodRefAt` will be set) if possible.
 
 
-### `PodName`, `PodStatus`
-Information of associated Pod. These fields record live data or history data.
+### `PVCName`, `Namespace`, `LastPVCRefAt`
 
-### `WorkloadName`, `WorkloadType`
-Information of associated Workload. These fields record live data or history data.
+Information of associated PVC. 
 
-These 2 fields are fetched from the pod. Hence the controller **won't check** the existence and status of the corresponding workload. 
+When `PVCName`, `Namespace`, and `LastPVCRefAt` are set, these fields record the history information. 
 
+When `PVCName`, `Namespace` are set and `LastPVCRefAt` is empty, these fields record the current PVC information. 
 
-### `LastPodRefAt`
-It is a Timestamp. And this field indicates whether  `PodName`, `PodStatus`, `WorkloadName`, and `WorkloadType` are live data or history data.
-
-It will be set when **the Pod is deleted** or **PV is deleted**. And the corresponding Pod and Workload info becomes history data.
-
-If it is empty, it means `PodName`, `PodStatus`, `WorkloadName`, and `WorkloadType` are live data. 
+`LastPVCRefAt` is a Timestamp that records when the PVC information becomes history. 
+It will be set when **the `PVStatus` is transferred from `Bound` to other phase** or **the PV is deleted**. 
 
 
+### `PodName`, `PodStatus`, `WorkloadName`, `WorkloadType`, `LastPodRefAt`
 
+`PodName` and `PodStatus` records information of associated Pod.
 
+`WorkloadName` and `WorkloadType` record information of associated Workload. These fields are synchronized with the pod information. 
 
+When `PodName`, `PodStatus`, and `LastPodRefAt` are set, these fields record the history information. 
 
+When `PodName`, `PodStatus` are set and `LastPodRefAt` is empty, these fields record the current Pod information. 
 
+`LastPodRefAt` is a Timestamp that records when the pod information becomes history. 
+It will be set when **the Pod is deleted** or **the PV is deleted**.
