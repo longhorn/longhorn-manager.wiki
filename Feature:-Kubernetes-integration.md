@@ -62,7 +62,7 @@ Information of associated PV.
 
 If these 2 fields are set, the history information will be cleanup. Then the associated PVC, Pod, and Workload will be reloaded and set if possible.
 
-If these 2 fields become empty, it means there is no associated PV. Then the fields for PVC, Pod, and Workload become history data (`LastPVCRefAt` and `LastPodRefAt` will be set) if possible.
+If these 2 fields become empty, it means there is no associated PV. Then the fields for PVC, Pod, and Workload become history (`LastPVCRefAt` and `LastPodRefAt` will be set) if possible.
 
 
 ### `PVCName`, `Namespace`, `LastPVCRefAt`
@@ -73,7 +73,7 @@ When `PVCName`, `Namespace`, and `LastPVCRefAt` are set, these fields record the
 
 When `PVCName`, `Namespace` are set and `LastPVCRefAt` is empty, these fields record the current PVC information. 
 
-`LastPVCRefAt` is a Timestamp that records when the PVC information becomes history. 
+`LastPVCRefAt` is a timestamp that records when the PVC information becomes history. 
 It will be set when **the `PVStatus` is transferred from `Bound` to other phase** or **the PV is deleted**. 
 
 
@@ -87,5 +87,5 @@ When `PodName`, `PodStatus`, and `LastPodRefAt` are set, these fields record the
 
 When `PodName`, `PodStatus` are set and `LastPodRefAt` is empty, these fields record the current Pod information. 
 
-`LastPodRefAt` is a Timestamp that records when the pod information becomes history. 
+`LastPodRefAt` is a timestamp that records when the pod information becomes history. 
 It will be set when **the Pod is deleted** or **the PV is deleted**.
