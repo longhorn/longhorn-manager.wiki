@@ -34,7 +34,7 @@ e.g.:
 ## History information
 The history helps users identify the last workload using the volume. Then users can recover or retrieve the history data for the workload.
 
-`LastPodRefAt` and `LastPVCRefAt` indicate whether the fields is recording history information.
+`LastPodRefAt` and `LastPVCRefAt` indicate whether the fields are recording history information.
 
 
 ## Definition of field `KubernetesStatus`
