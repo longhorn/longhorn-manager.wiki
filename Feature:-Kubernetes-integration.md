@@ -1,7 +1,7 @@
-This page describe the feature https://github.com/rancher/longhorn/issues/461
+This page describes the feature https://github.com/rancher/longhorn/issues/461
 
 # Workload identification for volume
-Now users can identify current workload or workload history for the existing volume by checking field `kubernetesStatus` in the response of api `/v1/volumes/{name}` (method `GET`).
+Now users can identify current workload or workload history for existing Longhorn volumes by checking field `kubernetesStatus` in the response of API `/v1/volumes/{name}` (method `GET`).
 e.g.:
 
 ```
@@ -12,6 +12,7 @@ e.g.:
   "fromBackup": "",
   "frontend": "blockdev",
   "id": "test1",
+  ...
   "kubernetesStatus": {
     "lastPVCRefAt": "",
     "lastPodRefAt": "",
@@ -24,6 +25,7 @@ e.g.:
     "workloadName": "",
     "workloadType": "",
   },
+  ..
   "links": {
     "self": "…/v1/volumes/test1",
   },
@@ -31,11 +33,11 @@ e.g.:
 ```
 
 
-## History information
-The history helps users identify the last workload using the volume. Then users can recover or retrieve the history data for the workload.
+## About historical status
 
-`LastPodRefAt` and `LastPVCRefAt` indicate whether the fields are recording history information.
+There are a few fields in the `kubernetesStatus` can contain the historical status instead of the current status. Those fields can be used to help users figuring out which workload has used the volume in the past.
 
+There are two special fields, `lastPodRefAt` and `lastPVCRefAt`, indicate whether the correlated fields contains historical status or current status. When set, it indicates the correlated fields contain historical status and were last updated at the time indicated. When empty, it indicates the correlated fields contain the current status.
 
 ## Definition of field `KubernetesStatus`
 
@@ -58,34 +60,29 @@ The history helps users identify the last workload using the volume. Then users 
 
 
 ### `PVName`, `PVStatus` 
-Information of associated PV.
+Information on associated PV.
 
-If these 2 fields are set, the history information will be cleanup. Then the associated PVC, Pod, and Workload will be reloaded and set if possible.
-
-If these 2 fields become empty, it means there is no associated PV. Then the fields for PVC, Pod, and Workload become history (`LastPVCRefAt` and `LastPodRefAt` will be set) if possible.
-
+If these two fields are set, they indicate the current associated PV's name and status.
 
 ### `PVCName`, `Namespace`, `LastPVCRefAt`
 
-Information of associated PVC. 
+Information on associated PVC. 
 
-When `PVCName`, `Namespace`, and `LastPVCRefAt` are set, these fields record the history information. 
+When `LastPVCRefAt` is empty, it indicates there is a PVC bound with the PV currently, and both `PVCName` and `Namespace` contain the information of the PVC.
 
-When `PVCName`, `Namespace` are set and `LastPVCRefAt` is empty, these fields record the current PVC information. 
+When `LastPVCRefAt` is set, it indicates there is no PVC bound with the PV currently, and both `PVCName` and `Namespace` contain the information of the last associated PVC.
 
-`LastPVCRefAt` is a timestamp that records when the PVC information becomes history. 
-It will be set when **the `PVStatus` is transferred from `Bound` to other phase** or **the PV is deleted**. 
+`LastPVCRefAt` contains a timestamp that records when the PVC information becomes history. It will be set when **the `PVStatus` transitioned from `Bound` to another phase or the PV was deleted**. 
 
 
 ### `PodName`, `PodStatus`, `WorkloadName`, `WorkloadType`, `LastPodRefAt`
 
-`PodName` and `PodStatus` records information of associated Pod.
+Information on associated Pod and Workload.
 
-`WorkloadName` and `WorkloadType` record information of associated Workload. These fields are synchronized with the pod information. 
+`WorkloadName` and `WorkloadType` are always in sync with `PodName` and `PodStatus`.
 
-When `PodName`, `PodStatus`, and `LastPodRefAt` are set, these fields record the history information. 
+When `LastPodRefAt` is empty, it indicates that there are Pod (and potentially Workload) currently using this volume, and the fields contain the information of the Pod and Workload.
 
-When `PodName`, `PodStatus` are set and `LastPodRefAt` is empty, these fields record the current Pod information. 
+When `LastPodRefAt` is set, it indicates that there are no Pod or Workload currently using this volume, and the fields contain the information of last Pod/Workload used the volume.
 
-`LastPodRefAt` is a timestamp that records when the pod information becomes history. 
-It will be set when **the Pod is deleted** or **the PV is deleted**.
+`LastPodRefAt` is a timestamp that records when the pod information becomes history. It will be set when **the Pod was deleted or the PV was deleted**.
