@@ -16,16 +16,26 @@ e.g.:
   "kubernetesStatus": {
     "lastPVCRefAt": "",
     "lastPodRefAt": "",
-    "namespace": "longhorn-system",
-    "pvcName": "pvc-test1",
+    "namespace": "default",
     "pvName": "test1",
     "pvStatus": "Bound",
-    "podName": "",
-    "podStatus": "",
-    "workloadName": "",
-    "workloadType": "",
+    "pvcName": "www-web-0",
+    "workloadsStatus": [
+    {
+      "podName": "web-0",
+      "podStatus": "Running",
+      "workloadName": "web",
+      "workloadType": "StatefulSet",
+    },
+    {
+      "podName": "web-0-extra",
+      "podStatus": "Running",
+      "workloadName": "",
+      "workloadType": "",
+    },
+    ],
   },
-  ..
+  ...
   "links": {
     "self": "…/v1/volumes/test1",
   },
@@ -50,11 +60,15 @@ There are two special fields, `lastPodRefAt` and `lastPVCRefAt`, indicate whethe
 	PVCName      string `json:"pvcName"`
 	LastPVCRefAt string `json:"lastPVCRefAt"`
 
+	WorkloadsStatus []WorkloadStatus `json:"workloadsStatus"`
+	LastPodRefAt    string           `json:"lastPodRefAt"`
+    }
+
+    type WorkloadStatus struct {
 	PodName      string `json:"podName"`
 	PodStatus    string `json:"podStatus"`
 	WorkloadName string `json:"workloadName"`
 	WorkloadType string `json:"workloadType"`
-	LastPodRefAt string `json:"lastPodRefAt"`
     }
 ```
 
@@ -62,7 +76,8 @@ There are two special fields, `lastPodRefAt` and `lastPVCRefAt`, indicate whethe
 ### `PVName`, `PVStatus` 
 Information on associated PV.
 
-If these two fields are set, they indicate the current associated PV's name and status.
+If these two fields are set or modified, they indicate the current associated PV's name and status. And all historical data will be cleared.
+If these two fields are cleared, they indicate there is no associated PV for this volume and all other fields become history. Then `LastPVCRefAt` and `LastPodRefAt` will be set if correlated fields are not empty.
 
 ### `PVCName`, `Namespace`, `LastPVCRefAt`
 
@@ -73,16 +88,20 @@ When `LastPVCRefAt` is empty, it indicates there is a PVC bound with the PV curr
 When `LastPVCRefAt` is set, it indicates there is no PVC bound with the PV currently, and both `PVCName` and `Namespace` contain the information of the last associated PVC.
 
 `LastPVCRefAt` contains a timestamp that records when the PVC information becomes history. It will be set when **the `PVStatus` transitioned from `Bound` to another phase or the PV was deleted**. 
+Noticing that the PVC information becoming history means the associated workload information may also become history. Hence `LastPodRefAt` will be set if `WorkloadsStatus` is not empty.
 
 
-### `PodName`, `PodStatus`, `WorkloadName`, `WorkloadType`, `LastPodRefAt`
+### `WorkloadsStatus`, `LastPodRefAt`, `PodName`, `PodStatus`, `WorkloadName`, `WorkloadType`
 
-Information on associated Pod and Workload.
+Information on all associated Pods and Workloads. It's possible that multiple pods can use the same PVC hence `WorkloadsStatus` is a list here.
 
-`WorkloadName` and `WorkloadType` are always in sync with `PodName` and `PodStatus`.
+For each `WorkloadStatus`, `WorkloadName` and `WorkloadType` are always in sync with `PodName` and `PodStatus`.
 
-When `LastPodRefAt` is empty, it indicates that there are Pod (and potentially Workload) currently using this volume, and the fields contain the information of the Pod and Workload.
+When `LastPodRefAt` is empty, it indicates that there are Pods (and potentially Workloads) currently using this volume, and the fields contain the information of the Pods and Workloads.
 
-When `LastPodRefAt` is set, it indicates that there are no Pod or Workload currently using this volume, and the fields contain the information of last Pod/Workload used the volume.
+When `LastPodRefAt` is set, it indicates that there are no Pod or Workload currently using this volume, and the field `WorkloadsStatus` contains the information of last Pods/Workloads used the volume.
 
-`LastPodRefAt` is a timestamp that records when the pod information becomes history. It will be set when **the Pod was deleted or the PV was deleted**.
+`LastPodRefAt` is a timestamp that records when the pod information becomes history. It will be set for one of following situations: 
+  1. **when no live pod is using this volume**
+  2. **when PVC is no longer bounded with PV**
+  3. **when the PV was deleted**
