@@ -77,6 +77,7 @@ There are two special fields, `lastPodRefAt` and `lastPVCRefAt`, indicate whethe
 Information on associated PV.
 
 If these two fields are set or modified, they indicate the current associated PV's name and status. And all historical data will be cleared.
+
 If these two fields are cleared, they indicate there is no associated PV for this volume and all other fields become history. Then `LastPVCRefAt` and `LastPodRefAt` will be set if correlated fields are not empty.
 
 ### `PVCName`, `Namespace`, `LastPVCRefAt`
