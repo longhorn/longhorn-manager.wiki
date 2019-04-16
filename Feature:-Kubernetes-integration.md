@@ -106,3 +106,10 @@ When `LastPodRefAt` is set, it indicates that there are no Pod or Workload curre
   1. **when no live pod is using this volume**
   2. **when PVC is no longer bounded with PV**
   3. **when the PV was deleted**
+
+
+# Speed up disaster recovery
+
+After user forces deleting the pod of statefulset/deployment on lost node, the (auto recreated) new pod will stuck there since longhorn volume is still attached on the lost node. Then user needs to wait 6 minutes to get associated old VA removed.
+
+Now we can speed up this procedure by trying to delete old VA once no associated terminating pods remains and the new pod is being recreated (1st VA Deletion). Here we need to wait Longhorn volume becomes detached before removing the VA. Since the detaching time may be over 1 min and it’s longer than the VA deletion retry interval. We need to notify the attacher of the detached status by deleting VA again, so the attacher can finish deleting the old VA (2nd VA Deletion).
