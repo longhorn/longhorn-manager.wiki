@@ -113,3 +113,22 @@ When `LastPodRefAt` is set, it indicates that there are no Pod or Workload curre
 After user forces deleting the pod of statefulset/deployment on lost node, the (auto recreated) new pod will stuck there since longhorn volume is still attached on the lost node. Then user needs to wait 6 minutes to get associated old VA removed.
 
 Now we can speed up this procedure by trying to delete old VA once no associated terminating pods remains and the new pod is being recreated (1st VA Deletion). Here we need to wait Longhorn volume becomes detached before removing the VA. Since the detaching time may be over 1 min and it’s longer than the VA deletion retry interval. We need to notify the attacher of the detached status by deleting VA again, so the attacher can finish deleting the old VA (2nd VA Deletion).
+
+# Reusing Old Kubernetes Status
+`Longhorn Manager` is able to store historical `Workload` and
+`PersistentVolumeClaim` information, which is also stored in `Backups` created
+of the `Volumes` and populated again when restored into a new `Volume`. This
+allows the user to reuse the data to create the `Kubernetes` resources
+(`PersistentVolumeClaim`, etc.) to quickly set a `Workload` back up.
+
+When the user goes to create a `PersistentVolumeClaim` for a `Longhorn Volume`
+in the `UI`, the user will be presented with an option called "Use Previous
+PVC" for the `PersistentVolumeClaim`. If the `Volume` contains historical data
+it can use, the user can check this box to automatically populate the `name`
+and `namespace` of the `PersistentVolumeClaim` from the historical data. If
+this is left unchecked, the user can still specify their own `name` and
+`namespace` for the `PersistentVolumeClaim`.
+
+If the `Volume` does not contain historical data about the
+`PersistentVolumeClaim`, this checkbox will be greyed out and cannot be
+interacted with.
