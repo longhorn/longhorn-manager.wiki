@@ -73,7 +73,7 @@ There are two special fields, `lastPodRefAt` and `lastPVCRefAt`, indicate whethe
 ```
 
 
-### `PVName`, `PVStatus` 
+### `PVName`, `PVStatus`
 Information on associated PV.
 
 If these two fields are set or modified, they indicate the current associated PV's name and status. And all historical data will be cleared.
@@ -82,13 +82,13 @@ If these two fields are cleared, they indicate there is no associated PV for thi
 
 ### `PVCName`, `Namespace`, `LastPVCRefAt`
 
-Information on associated PVC. 
+Information on associated PVC.
 
 When `LastPVCRefAt` is empty, it indicates there is a PVC bound with the PV currently, and both `PVCName` and `Namespace` contain the information of the PVC.
 
 When `LastPVCRefAt` is set, it indicates there is no PVC bound with the PV currently, and both `PVCName` and `Namespace` contain the information of the last associated PVC.
 
-`LastPVCRefAt` contains a timestamp that records when the PVC information becomes history. It will be set when **the `PVStatus` transitioned from `Bound` to another phase or the PV was deleted**. 
+`LastPVCRefAt` contains a timestamp that records when the PVC information becomes history. It will be set when **the `PVStatus` transitioned from `Bound` to another phase or the PV was deleted**.
 Noticing that the PVC information becoming history means the associated workload information may also become history. Hence `LastPodRefAt` will be set if `WorkloadsStatus` is not empty.
 
 
@@ -102,7 +102,7 @@ When `LastPodRefAt` is empty, it indicates that there are Pods (and potentially 
 
 When `LastPodRefAt` is set, it indicates that there are no Pod or Workload currently using this volume, and the field `WorkloadsStatus` contains the information of last Pods/Workloads used the volume.
 
-`LastPodRefAt` is a timestamp that records when the pod information becomes history. It will be set for one of following situations: 
+`LastPodRefAt` is a timestamp that records when the pod information becomes history. It will be set for one of following situations:
   1. **when no live pod is using this volume**
   2. **when PVC is no longer bounded with PV**
   3. **when the PV was deleted**
